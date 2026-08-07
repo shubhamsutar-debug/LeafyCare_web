@@ -5,12 +5,12 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { toast } from "sonner";
 import {
-  firebaseSignUp,
-  firebaseSignIn,
-  firebaseGoogleSignIn,
-  firebaseSignOut,
-} from "@/lib/firebase";
-import { useFirebaseAuthContext } from "@/context/FirebaseAuthContext";
+  supabaseSignUp,
+  supabaseSignIn,
+  supabaseGoogleSignIn,
+  supabaseSignOut,
+} from "@/lib/supabaseAuth";
+import { useSupabaseAuthContext } from "@/context/SupabaseAuthContext";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -28,7 +28,7 @@ const GoogleIcon = () => (
 );
 
 const AuthModal = ({ isOpen, onClose, defaultSignUp = false }: AuthModalProps) => {
-  const { user } = useFirebaseAuthContext();
+  const { user } = useSupabaseAuthContext();
   const [isSignUp, setIsSignUp] = useState(defaultSignUp);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,27 +38,24 @@ const AuthModal = ({ isOpen, onClose, defaultSignUp = false }: AuthModalProps) =
 
   if (!isOpen) return null;
 
-  const displayName = user?.displayName || user?.email?.split("@")[0] || "User";
-  const avatarUrl = user?.photoURL;
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split("@")[0] ||
+    "User";
+  const avatarUrl = user?.user_metadata?.avatar_url;
   const initials = displayName[0]?.toUpperCase() ?? "U";
 
   // ── Google Sign In ──────────────────────────────────────────────────────────
   const handleGoogle = async () => {
     setLoading(true);
     try {
-      await firebaseGoogleSignIn();
-      toast.success("Welcome! 🌿");
-      onClose();
+      await supabaseGoogleSignIn();
+      // Page will redirect to Google — no need to close modal
     } catch (err: any) {
-      if (err.code === "auth/popup-closed-by-user") {
-        // user closed popup — silent
-      } else if (err.code === "auth/popup-blocked") {
-        toast.error("Popup was blocked. Please allow popups for this site.");
-      } else {
-        toast.error(err.message || "Google sign-in failed.");
-      }
+      toast.error(err.message || "Google sign-in failed. Please try again.");
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   // ── Email Sign Up ───────────────────────────────────────────────────────────
@@ -73,17 +70,19 @@ const AuthModal = ({ isOpen, onClose, defaultSignUp = false }: AuthModalProps) =
     }
     setLoading(true);
     try {
-      await firebaseSignUp(name.trim(), email.trim(), password);
-      toast.success(`Welcome to LeafyCare, ${name.trim()}! 🌱`);
-      onClose();
+      const u = await supabaseSignUp(name.trim(), email.trim(), password);
+      if (u && !u.confirmed_at) {
+        // Email confirmation required
+        toast.success("Account created! Check your email to confirm, then sign in. 📧");
+        setIsSignUp(false);
+      } else {
+        toast.success(`Welcome to LeafyCare, ${name.trim()}! 🌱`);
+        onClose();
+      }
     } catch (err: any) {
-      if (err.code === "auth/email-already-in-use") {
+      if (err.message?.includes("already registered") || err.message?.includes("already been registered")) {
         toast.error("This email is already registered. Please sign in.");
         setIsSignUp(false);
-      } else if (err.code === "auth/invalid-email") {
-        toast.error("Please enter a valid email address.");
-      } else if (err.code === "auth/weak-password") {
-        toast.error("Password is too weak. Use at least 6 characters.");
       } else {
         toast.error(err.message || "Sign up failed. Please try again.");
       }
@@ -99,20 +98,16 @@ const AuthModal = ({ isOpen, onClose, defaultSignUp = false }: AuthModalProps) =
     }
     setLoading(true);
     try {
-      await firebaseSignIn(email.trim(), password);
+      await supabaseSignIn(email.trim(), password);
       toast.success("Welcome back! 🌿");
       onClose();
     } catch (err: any) {
-      if (
-        err.code === "auth/wrong-password" ||
-        err.code === "auth/invalid-credential" ||
-        err.code === "auth/user-not-found"
-      ) {
+      if (err.message?.includes("Invalid login credentials")) {
         toast.error("Incorrect email or password. Please try again.");
-      } else if (err.code === "auth/invalid-email") {
-        toast.error("Please enter a valid email address.");
-      } else if (err.code === "auth/too-many-requests") {
-        toast.error("Too many failed attempts. Please try again later.");
+      } else if (err.message?.includes("Email not confirmed")) {
+        toast.error("Please confirm your email first. Check your inbox.");
+      } else if (err.message?.includes("Too many requests")) {
+        toast.error("Too many attempts. Please wait a moment and try again.");
       } else {
         toast.error(err.message || "Sign in failed. Please try again.");
       }
@@ -128,7 +123,7 @@ const AuthModal = ({ isOpen, onClose, defaultSignUp = false }: AuthModalProps) =
 
   // ── Sign Out ────────────────────────────────────────────────────────────────
   const handleLogout = async () => {
-    await firebaseSignOut();
+    await supabaseSignOut();
     toast.success("Logged out successfully");
     onClose();
   };

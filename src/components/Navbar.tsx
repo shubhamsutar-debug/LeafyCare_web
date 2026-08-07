@@ -4,16 +4,20 @@ import { Menu, X } from "lucide-react";
 import { Button } from "./ui/button";
 import AuthModal from "./AuthModal";
 import PlantLogo from "./PlantLogo";
-import { useFirebaseAuthContext } from "@/context/FirebaseAuthContext";
+import { useSupabaseAuthContext } from "@/context/SupabaseAuthContext";
 
 const Navbar = () => {
   const location = useLocation();
-  const { user } = useFirebaseAuthContext();
+  const { user } = useSupabaseAuthContext();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  const displayName = user?.displayName || user?.email?.split("@")[0] || "";
-  const avatarUrl = user?.photoURL;
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split("@")[0] ||
+    "";
+  const avatarUrl = user?.user_metadata?.avatar_url;
   const initials = displayName?.[0]?.toUpperCase() ?? "U";
   const isLoggedIn = !!user;
 

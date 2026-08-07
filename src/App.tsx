@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect } from "react";
-import { FirebaseAuthProvider, useFirebaseAuthContext } from "@/context/FirebaseAuthContext";
+import { SupabaseAuthProvider, useSupabaseAuthContext } from "@/context/SupabaseAuthContext";
 import Index from "./pages/Home";
 import Garden from "./pages/Garden";
 import Search from "./pages/Search";
@@ -29,17 +29,15 @@ const Spinner = () => (
   </div>
 );
 
-/** Only accessible when logged in */
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useFirebaseAuthContext();
+  const { user, loading } = useSupabaseAuthContext();
   if (loading) return <Spinner />;
   if (!user) return <Navigate to="/welcome" replace />;
   return <>{children}</>;
 };
 
-/** Only accessible when NOT logged in */
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useFirebaseAuthContext();
+  const { user, loading } = useSupabaseAuthContext();
   if (loading) return <Spinner />;
   if (user) return <Navigate to="/" replace />;
   return <>{children}</>;
@@ -64,7 +62,7 @@ const AppRoutes = () => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <FirebaseAuthProvider>
+    <SupabaseAuthProvider>
       <TooltipProvider>
         <Toaster />
         <Sonner />
@@ -72,7 +70,7 @@ const App = () => (
           <AppRoutes />
         </BrowserRouter>
       </TooltipProvider>
-    </FirebaseAuthProvider>
+    </SupabaseAuthProvider>
   </QueryClientProvider>
 );
 
